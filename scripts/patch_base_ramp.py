@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""Flatten the bright end of the base shading ramp in toon palettes (*.dyt.emb).
+
+The base ramp is rows 0-3 of each 16px line of a 128x128 DXT1 palette. From pixel X0 to the
+right end, it is replaced with one flat colour sampled at pixel XC. This removes the smooth
+bright "oily" gradient while keeping the shadow part of the ramp untouched.
+
+usage: patch_base_ramp.py SRC_DATA_DIR OUT_DATA_DIR CHARA PREFIX X0 XC
+"""
+import io, os, struct, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import xvlib
+from PIL import Image
+
+
+def p565(r, g, b):
+    return ((r * 31 + 127) // 255 << 11) | ((g * 63 + 127) // 255 << 5) | ((b * 31 + 127) // 255)
+
+
+def patch_dyt(buf, x0, xc):
+    out = bytearray(buf)
+    for i, (off, size) in enumerate(xvlib.emb_files(buf)):
+        o = 0x20 + 8 * i + off
+        assert out[o:o + 4] == b"DDS " and size == 128 + 128 * 128 // 2
+        im = Image.open(io.BytesIO(bytes(out[o:o + size]))).convert("RGB")
+        for line in range(8):
+            col = p565(*im.getpixel((xc, 16 * line + 2)))
+            for bx in range(x0 // 4, 32):
+                struct.pack_into("<HHI", out, o + 128 + (4 * line * 32 + bx) * 8, col, col, 0)
+    return bytes(out)
+
+
+def main(src, dst, chara, prefix, x0, xc):
+    d = os.path.join(src, "chara", chara)
+    o = os.path.join(dst, "chara", chara)
+    os.makedirs(o, exist_ok=True)
+    for f in sorted(os.listdir(d)):
+        if f.startswith(prefix) and f.endswith(".dyt.emb"):
+            data = xvlib.crilayla_decompress(open(os.path.join(d, f), "rb").read())
+            open(os.path.join(o, f), "wb").write(patch_dyt(data, int(x0), int(xc)))
+            print("patched", f)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:7])
