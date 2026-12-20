@@ -21,7 +21,8 @@ def patch_dyt(buf, x0, xc):
     out = bytearray(buf)
     for i, (off, size) in enumerate(xvlib.emb_files(buf)):
         o = 0x20 + 8 * i + off
-        assert out[o:o + 4] == b"DDS " and size == 128 + 128 * 128 // 2
+        if not (out[o:o + 4] == b"DDS " and out[o + 84:o + 88] == b"DXT1" and size == 128 + 128 * 128 // 2):
+            continue  # only the standard 128x128 DXT1 palettes are patched
         im = Image.open(io.BytesIO(bytes(out[o:o + size]))).convert("RGB")
         for line in range(8):
             col = p565(*im.getpixel((xc, 16 * line + 2)))
