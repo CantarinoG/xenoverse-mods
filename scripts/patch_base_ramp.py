@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Flatten the bright end of the base shading ramp in toon palettes (*.dyt.emb).
+"""Flatten the bright parts of the base shading ramp in toon palettes (*.dyt.emb).
 
 The base ramp is rows 0-3 of each 16px line (the rim layer in rows 4-7 is blanked too) of a 128x128 DXT1 palette. From pixel X0 to the
 right end, it is replaced with one flat colour sampled at pixel XC. This removes the smooth
@@ -16,6 +16,10 @@ from PIL import Image
 BLANK_RIM = True
 
 
+def lum(c):
+    return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+
+
 def p565(r, g, b):
     return ((r * 31 + 127) // 255 << 11) | ((g * 63 + 127) // 255 << 5) | ((b * 31 + 127) // 255)
 
@@ -28,8 +32,15 @@ def patch_dyt(buf, x0, xc):
             continue  # only the standard 128x128 DXT1 palettes are patched
         im = Image.open(io.BytesIO(bytes(out[o:o + size]))).convert("RGB")
         for line in range(8):
-            col = p565(*im.getpixel((xc, 16 * line + 2)))
-            for bx in range(x0 // 4, 32):
+            target = im.getpixel((xc, 16 * line + 2))
+            col = p565(*target)
+            lt = lum(target) * 1.02
+            for bx in range(32):
+                # flatten the bright end, and also any block brighter than the lit colour
+                # (some ramps keep their highlight on the left side)
+                bright = max(lum(im.getpixel((4 * bx + k, 16 * line + 2))) for k in range(4))
+                if bx < x0 // 4 and bright <= lt:
+                    continue
                 struct.pack_into("<HHI", out, o + 128 + (4 * line * 32 + bx) * 8, col, col, 0)
             if BLANK_RIM:  # rows 4-7: view-angle (rim) layer, the "oily at extreme angles" highlight
                 for bx in range(32):
