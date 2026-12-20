@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Flatten the bright end of the base shading ramp in toon palettes (*.dyt.emb).
 
-The base ramp is rows 0-3 of each 16px line of a 128x128 DXT1 palette. From pixel X0 to the
+The base ramp is rows 0-3 of each 16px line (the rim layer in rows 4-7 is blanked too) of a 128x128 DXT1 palette. From pixel X0 to the
 right end, it is replaced with one flat colour sampled at pixel XC. This removes the smooth
 bright "oily" gradient while keeping the shadow part of the ramp untouched.
 
@@ -11,6 +11,9 @@ import io, os, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import xvlib
 from PIL import Image
+
+
+BLANK_RIM = True
 
 
 def p565(r, g, b):
@@ -28,6 +31,9 @@ def patch_dyt(buf, x0, xc):
             col = p565(*im.getpixel((xc, 16 * line + 2)))
             for bx in range(x0 // 4, 32):
                 struct.pack_into("<HHI", out, o + 128 + (4 * line * 32 + bx) * 8, col, col, 0)
+            if BLANK_RIM:  # rows 4-7: view-angle (rim) layer, the "oily at extreme angles" highlight
+                for bx in range(32):
+                    struct.pack_into("<HHI", out, o + 128 + ((4 * line + 1) * 32 + bx) * 8, 0, 0, 0)
     return bytes(out)
 
 
