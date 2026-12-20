@@ -16,3 +16,11 @@ Game: DB Xenoverse 1 (Steam app 323470). Install holds only CPKs (`data.cpk`, `d
 2. Convert character `.emm` to XML, find the specular/gloss parameters.
 3. Script the edit (`scripts/`), repack, test in game.
 4. Package only modified files for release.
+
+## Findings so far
+- CPKPack works under Wine (`wine CPKPack.exe -x data2.cpk -d -o data2_raw`): 2030 files, 99 `.emm`.
+- Extracted-compressed files are CRILAYLA; `scripts/xvlib.py` decompresses them and parses EMM.
+- Character materials use toon shaders (`TOON_UNIF_STAIN2_DFD`, ...). There is no specular param.
+  Params: `MatCol0-3 RGBA`, `MatScale0/1 XYZW`, `Glare` (int flag), rarely `ReflectCoeff`.
+  Shininess is likely driven by `Glare` and the toon/colour palette lookup (`MatScale1X` = palette line).
+- Next: extract data.cpk (most characters), then test `Glare=0` and palette tweaks in game.
