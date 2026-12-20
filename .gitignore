@@ -1,0 +1,21 @@
+# Never commit game assets or extracted data
+*.cpk
+*.emm
+*.emd
+*.emb
+*.emo
+*.ean
+*.cms
+extracted/
+work/
+build/
+dist/
+*.zip
+# Env / secrets
+.env
+*.key
+# Python / misc
+__pycache__/
+.venv/
+*.pyc
+.DS_Store
