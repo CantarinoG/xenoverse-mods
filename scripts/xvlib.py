@@ -75,3 +75,15 @@ def parse_emm(buf: bytes):
             p += 40
         mats.append({"name": name, "shader": shader, "params": params})
     return mats
+
+
+def emb_files(buf: bytes):
+    """Yield (offset, size) of each embedded file in an #EMB archive (file table layout)."""
+    assert buf[:4] == b"#EMB"
+    count = struct.unpack_from("<I", buf, 0x0C)[0]
+    tbl = struct.unpack_from("<I", buf, 0x18)[0]
+    out = []
+    for i in range(count):
+        off, size = struct.unpack_from("<II", buf, tbl + i * 8)
+        out.append((off, size))
+    return out
