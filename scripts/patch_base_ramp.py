@@ -24,6 +24,27 @@ def p565(r, g, b):
     return ((r * 31 + 127) // 255 << 11) | ((g * 63 + 127) // 255 << 5) | ((b * 31 + 127) // 255)
 
 
+SOFT = 0.4  # aggressive mode: keep this fraction of a bright block's difference from the lit colour
+
+
+def _unpack565(c):
+    return [((c >> 11) & 31) * 255 / 31, ((c >> 5) & 63) * 255 / 63, (c & 31) * 255 / 31]
+
+
+def _soften(buf, p, target, k):
+    """Pull a DXT1 block's endpoint colours toward `target` (indices stay valid)."""
+    c0, c1, idx = struct.unpack_from("<HHI", buf, p)
+    n = [p565(*[round(t + (v - t) * k) for v, t in zip(_unpack565(c), target)]) for c in (c0, c1)]
+    if (c0 > c1) != (n[0] > n[1]):
+        # endpoint order decides the block mode; swap and remap the 2-bit indices
+        n.reverse()
+        remap = {0: 1, 1: 0, 2: 3, 3: 2} if c0 > c1 else {0: 1, 1: 0, 2: 2, 3: 3}
+        idx = sum(remap[(idx >> (2 * i)) & 3] << (2 * i) for i in range(16))
+    if n[0] == n[1] and c0 != c1:
+        n[0] = min(n[1] + 1, 0xFFFF) if c0 > c1 else n[0]
+    struct.pack_into("<HHI", buf, p, n[0], n[1], idx)
+
+
 def patch_dyt(buf, x0, xc, aggressive=False):
     out = bytearray(buf)
     for i, (off, size) in enumerate(xvlib.emb_files(buf)):
@@ -39,7 +60,9 @@ def patch_dyt(buf, x0, xc, aggressive=False):
                 # flatten the bright end; in aggressive mode also any block brighter than the
                 # lit colour (some ramps, e.g. GGK, keep a highlight on the left side)
                 bright = max(lum(im.getpixel((4 * bx + k, 16 * line + 2))) for k in range(4))
-                if bx < x0 // 4 and not (aggressive and bright > lt):
+                if bx < x0 // 4:
+                    if aggressive and bright > lt:
+                        _soften(out, o + 128 + (4 * line * 32 + bx) * 8, target, SOFT)
                     continue
                 struct.pack_into("<HHI", out, o + 128 + (4 * line * 32 + bx) * 8, col, col, 0)
             if BLANK_RIM:  # rows 4-7: view-angle (rim) layer, the "oily at extreme angles" highlight
