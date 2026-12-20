@@ -24,7 +24,7 @@ def p565(r, g, b):
     return ((r * 31 + 127) // 255 << 11) | ((g * 63 + 127) // 255 << 5) | ((b * 31 + 127) // 255)
 
 
-def patch_dyt(buf, x0, xc):
+def patch_dyt(buf, x0, xc, aggressive=False):
     out = bytearray(buf)
     for i, (off, size) in enumerate(xvlib.emb_files(buf)):
         o = 0x20 + 8 * i + off
@@ -36,10 +36,10 @@ def patch_dyt(buf, x0, xc):
             col = p565(*target)
             lt = lum(target) * 1.02
             for bx in range(32):
-                # flatten the bright end, and also any block brighter than the lit colour
-                # (some ramps keep their highlight on the left side)
+                # flatten the bright end; in aggressive mode also any block brighter than the
+                # lit colour (some ramps, e.g. GGK, keep a highlight on the left side)
                 bright = max(lum(im.getpixel((4 * bx + k, 16 * line + 2))) for k in range(4))
-                if bx < x0 // 4 and bright <= lt:
+                if bx < x0 // 4 and not (aggressive and bright > lt):
                     continue
                 struct.pack_into("<HHI", out, o + 128 + (4 * line * 32 + bx) * 8, col, col, 0)
             if BLANK_RIM:  # rows 4-7: view-angle (rim) layer, the "oily at extreme angles" highlight

@@ -22,6 +22,10 @@ def dyts(root):
                 yield os.path.relpath(full, base), full
 
 
+# characters whose ramps keep highlights on the left side; the broad rule dims others (Vegeta)
+AGGRESSIVE = {"GGK"}
+
+
 def main(work, out, x0=88, xc=116):
     roots = {"data": "data_raw", "data2": "data2_raw", "datap1": "datap1_raw", "datap2": "datap2_raw", "datap3": "datap3_raw"}
     seen = {}  # rel path -> highest-priority archive holding it
@@ -32,7 +36,7 @@ def main(work, out, x0=88, xc=116):
     for rel, (arc, full) in seen.items():
         target = arc if arc.startswith("datap") else "data2"
         data = xvlib.crilayla_decompress(open(full, "rb").read())
-        new = patch_dyt(data, x0, xc)
+        new = patch_dyt(data, x0, xc, rel.split(os.sep)[1] in AGGRESSIVE)
         dst = os.path.join(out, target, "data", rel)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         open(dst, "wb").write(new)
